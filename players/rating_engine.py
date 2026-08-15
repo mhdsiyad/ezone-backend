@@ -73,6 +73,23 @@ def get_current_team(profile):
     return entry.team.name if entry else None
 
 
+def get_current_club(profile):
+    """The club (if any) the player's most recent team is linked to — surfaced on
+    the player's public profile as a "plays for" mention."""
+    from auction.models import FixtureRosterEntry
+
+    entry = (
+        FixtureRosterEntry.objects.filter(profile=profile)
+        .select_related('team__club')
+        .order_by('-created_at')
+        .first()
+    )
+    if not entry or not entry.team.club_id:
+        return None
+    club = entry.team.club
+    return {'id': club.id, 'name': club.name, 'logo': club.logo.url if club.logo else None}
+
+
 def get_match_stats(profile):
     """Career matches/wins/win-rate based on the profile's own personal pairing
     results, not the team's overall aggregate outcome for the match."""
@@ -379,7 +396,7 @@ def recompute_competition_profiles(competition):
         recompute_rating(profile)
 
 
-def _award_badge(competition, badge_type, stat_rows):
+def _award_badge(competition, badge_type, stat_rows, trophy=None):
     """Awards the badge to the actual top-ranked performer only — if they aren't a
     linked verified profile, nobody is credited (no falling back to the runner-up)."""
     from auction.models import FixtureRosterEntry
@@ -396,7 +413,7 @@ def _award_badge(competition, badge_type, stat_rows):
         PlayerBadge.objects.update_or_create(
             competition=competition,
             badge_type=badge_type,
-            defaults={'profile': winner_profile},
+            defaults={'profile': winner_profile, 'trophy': trophy},
         )
     else:
         PlayerBadge.objects.filter(competition=competition, badge_type=badge_type).delete()
@@ -411,9 +428,10 @@ def handle_competition_completed(competition):
 
     from auction.stats import _fixture_player_stats
 
-    goal_stats, defence_stats, _meta = _fixture_player_stats(competition)
+    goal_stats, defence_stats, best_player_stats, _meta = _fixture_player_stats(competition)
 
-    _award_badge(competition, 'golden_ball', goal_stats)
-    _award_badge(competition, 'golden_glove', defence_stats)
+    _award_badge(competition, 'golden_boot', goal_stats, competition.most_goals_trophy)         # top scorer
+    _award_badge(competition, 'golden_glove', defence_stats, competition.best_defence_trophy)   # best defence
+    _award_badge(competition, 'golden_ball', best_player_stats, competition.best_player_trophy)  # best player overall
 
     recompute_competition_profiles(competition)

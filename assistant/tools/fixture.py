@@ -61,8 +61,13 @@ def get_tournament_status(user, competition_id, **kwargs):
 
 def get_fixture_player_stats(user, competition_id, **kwargs):
     competition = _get_owned_competition(user, competition_id)
-    goal_stats, defence_stats, meta = _fixture_player_stats(competition)
-    return {'goal_stats': goal_stats[:20], 'defence_stats': defence_stats[:20], 'meta': meta}
+    goal_stats, defence_stats, best_player_stats, meta = _fixture_player_stats(competition)
+    return {
+        'goal_stats': goal_stats[:20],
+        'defence_stats': defence_stats[:20],
+        'best_player_stats': best_player_stats[:20],
+        'meta': meta,
+    }
 
 
 def list_matches(user, competition_id, match_day=None, status=None, stage=None, **kwargs):
@@ -355,7 +360,7 @@ SCHEMAS = [
         'type': 'function',
         'function': {
             'name': 'get_fixture_player_stats',
-            'description': 'Get top scorers and best defensive players for a tournament.',
+            'description': 'Get top scorers, best defensive players, and best players (ranked by points: win=3, draw=1, loss=0) for a tournament.',
             'parameters': {
                 'type': 'object',
                 'properties': {

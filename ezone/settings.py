@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'auction',
     'teams',
     'players',
+    'clubs',
     'assistant',
 ]
 

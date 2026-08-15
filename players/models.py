@@ -65,13 +65,18 @@ class PlayerIDCounter(models.Model):
 
 class PlayerBadge(models.Model):
     BADGE_CHOICES = [
-        ('golden_ball', 'Golden Ball'),
-        ('golden_glove', 'Golden Glove'),
+        ('golden_boot', 'Golden Boot'),   # top scorer
+        ('golden_glove', 'Golden Glove'),  # best defence
+        ('golden_ball', 'Golden Ball'),   # best player overall
     ]
 
     profile = models.ForeignKey(PlayerProfile, on_delete=models.CASCADE, related_name='badges')
     badge_type = models.CharField(max_length=20, choices=BADGE_CHOICES)
     competition = models.ForeignKey('auction.FixtureCompetition', on_delete=models.CASCADE, related_name='player_badges')
+    # Whichever shelf trophy the tournament had configured for this category at
+    # the time it completed — lets the player's profile show the actual cup,
+    # not just a generic badge icon. Null if the tournament had none configured.
+    trophy = models.ForeignKey('clubs.Trophy', null=True, blank=True, on_delete=models.SET_NULL, related_name='player_badges')
     awarded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

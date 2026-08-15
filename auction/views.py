@@ -56,6 +56,7 @@ from .serializers import (
     PlayerSerializer,
     SoldResultSerializer,
     TeamCreateSerializer,
+    TeamDetailSerializer,
     TeamRegistrySerializer,
     TeamSerializer,
     UserSerializer,
@@ -317,6 +318,15 @@ class TeamRegistryView(APIView):
 
 class TeamDetailView(APIView):
     permission_classes = [IsManagerPermission]
+
+    def get(self, request, pk):
+        try:
+            team = Team.objects.filter(created_by=request.user).prefetch_related(
+                'fixture_competitions', 'auction_set', 'won_fixture_competitions', 'runner_up_fixture_competitions',
+            ).get(pk=pk)
+        except Team.DoesNotExist:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        return Response(TeamDetailSerializer(team, context={'request': request}).data)
 
     def patch(self, request, pk):
         try:
@@ -1612,6 +1622,11 @@ def _create_fixture_competition(auction, teams, data):
         match_days=data['match_days'],
         semifinal_qualifiers=data['semifinal_qualifiers'],
         teams_per_group_advance=data['teams_per_group_advance'],
+        winner_trophy_id=data.get('winner_trophy'),
+        runner_up_trophy_id=data.get('runner_up_trophy'),
+        most_goals_trophy_id=data.get('most_goals_trophy'),
+        best_defence_trophy_id=data.get('best_defence_trophy'),
+        best_player_trophy_id=data.get('best_player_trophy'),
     )
     competition.teams.set(teams)
     _seed_fixture_rosters(competition, teams)
@@ -1778,7 +1793,7 @@ class FixtureCompetitionDetailView(APIView):
         except FixtureCompetition.DoesNotExist:
             return Response(status=status.HTTP_404_NOT_FOUND)
 
-        goal_stats, defence_stats, stats_meta = _fixture_player_stats(competition, request)
+        goal_stats, defence_stats, best_player_stats, stats_meta = _fixture_player_stats(competition, request)
         serializer = FixtureCompetitionDetailSerializer(
             competition,
             context={
@@ -1787,6 +1802,7 @@ class FixtureCompetitionDetailView(APIView):
                 'group_tables': _fixture_group_tables(competition, request),
                 'goal_stats': goal_stats,
                 'defence_stats': defence_stats,
+                'best_player_stats': best_player_stats,
                 'defence_stats_meta': stats_meta,
             }
         )
@@ -2394,7 +2410,7 @@ class PublicFixtureCompetitionDetailView(APIView):
         except FixtureCompetition.DoesNotExist:
             return Response(status=status.HTTP_404_NOT_FOUND)
 
-        goal_stats, defence_stats, stats_meta = _fixture_player_stats(competition, request)
+        goal_stats, defence_stats, best_player_stats, stats_meta = _fixture_player_stats(competition, request)
         serializer = FixtureCompetitionDetailSerializer(
             competition,
             context={
@@ -2403,6 +2419,7 @@ class PublicFixtureCompetitionDetailView(APIView):
                 'group_tables': _fixture_group_tables(competition, request),
                 'goal_stats': goal_stats,
                 'defence_stats': defence_stats,
+                'best_player_stats': best_player_stats,
                 'defence_stats_meta': stats_meta,
             }
         )
@@ -2427,7 +2444,7 @@ class PublicLatestFixtureCompetitionView(APIView):
         if not competition:
             return Response(status=status.HTTP_404_NOT_FOUND)
 
-        goal_stats, defence_stats, stats_meta = _fixture_player_stats(competition, request)
+        goal_stats, defence_stats, best_player_stats, stats_meta = _fixture_player_stats(competition, request)
         serializer = FixtureCompetitionDetailSerializer(
             competition,
             context={
@@ -2436,6 +2453,7 @@ class PublicLatestFixtureCompetitionView(APIView):
                 'group_tables': _fixture_group_tables(competition, request),
                 'goal_stats': goal_stats,
                 'defence_stats': defence_stats,
+                'best_player_stats': best_player_stats,
                 'defence_stats_meta': stats_meta,
             }
         )

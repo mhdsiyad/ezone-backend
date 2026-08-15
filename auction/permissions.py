@@ -25,6 +25,18 @@ class IsCaptainPermission(BasePermission):
         )
 
 
+class IsClubPermission(BasePermission):
+    """Only authenticated users with role='club' can access."""
+    message = 'Only clubs are allowed to perform this action.'
+
+    def has_permission(self, request, view):
+        return (
+            request.user
+            and request.user.is_authenticated
+            and request.user.role == 'club'
+        )
+
+
 class IsManagerOrReadOnly(BasePermission):
     """Managers can write; authenticated users can read."""
     def has_permission(self, request, view):

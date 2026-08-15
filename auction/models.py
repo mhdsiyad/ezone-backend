@@ -59,7 +59,9 @@ class SoftDeleteModel(models.Model):
 
 
 class User(AbstractUser):
-    ROLE_CHOICES = [('manager', 'Manager'), ('captain', 'Captain'), ('auctioneer', 'Auctioneer')]
+    ROLE_CHOICES = [
+        ('manager', 'Manager'), ('captain', 'Captain'), ('auctioneer', 'Auctioneer'), ('club', 'Club'),
+    ]
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='captain')
     # Which manager created this account — used for auctioneer accounts, whose
     # visibility and assignable auctions are scoped to the manager who made them
@@ -81,6 +83,15 @@ class Team(SoftDeleteModel):
     created_by = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name='created_teams'
     )
+    # A team keeps its own name/captain per tournament — this only tags which
+    # Club (if any) its results should roll up to. Null means "individual team".
+    club = models.ForeignKey(
+        'clubs.Club', null=True, blank=True, on_delete=models.SET_NULL, related_name='teams'
+    )
+    # Defaults to hidden — the public site only lists teams a manager has
+    # explicitly opted in, so test/duplicate rows created during setup don't
+    # clutter the public Clubs page.
+    is_public = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -315,6 +326,32 @@ class FixtureCompetition(SoftDeleteModel):
     )
     runner_up = models.ForeignKey(
         Team, null=True, blank=True, on_delete=models.SET_NULL, related_name='runner_up_fixture_competitions'
+    )
+    # Trophy configuration — which shelf trophy design is on offer for each
+    # category in this tournament. Settable at creation or any time after (the
+    # actual winner of a category is worked out separately, once results are
+    # in — this just decides which physical cup represents it). winner_trophy
+    # is the team trophy shown on the winning club's profile;
+    # winner_trophy_hidden is whether the club itself is currently choosing to
+    # show it there (its own self-service toggle). The other three back the
+    # Golden Boot / Glove / Ball individual player awards.
+    winner_trophy = models.ForeignKey(
+        'clubs.Trophy', null=True, blank=True, on_delete=models.SET_NULL, related_name='won_competitions'
+    )
+    winner_trophy_hidden = models.BooleanField(default=False)
+    # Optional — not every tournament awards a physical runner-up trophy.
+    runner_up_trophy = models.ForeignKey(
+        'clubs.Trophy', null=True, blank=True, on_delete=models.SET_NULL, related_name='runner_up_competitions'
+    )
+    runner_up_trophy_hidden = models.BooleanField(default=False)
+    most_goals_trophy = models.ForeignKey(
+        'clubs.Trophy', null=True, blank=True, on_delete=models.SET_NULL, related_name='most_goals_competitions'
+    )
+    best_defence_trophy = models.ForeignKey(
+        'clubs.Trophy', null=True, blank=True, on_delete=models.SET_NULL, related_name='best_defence_competitions'
+    )
+    best_player_trophy = models.ForeignKey(
+        'clubs.Trophy', null=True, blank=True, on_delete=models.SET_NULL, related_name='best_player_competitions'
     )
     created_at = models.DateTimeField(auto_now_add=True)
 

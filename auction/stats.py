@@ -157,33 +157,92 @@ def _fixture_player_stats(competition, request=None):
                 'goals': 0,
                 'goals_against': 0,
                 'matches': 0,
+                'wins': 0,
+                'draws': 0,
+                'losses': 0,
+                'points': 0,
+                'match_log': [],  # per-lineup result, exposed as `matches_detail`
                 # Track per-match goals conceded to correctly aggregate defence stats
                 '_match_goals_against': {},  # match_id -> goals conceded in that match
             }
         return stats[stat_id]
 
+    def opponent_name(player, roster_entry):
+        if roster_entry:
+            return roster_entry.name
+        return player.name if player else 'TBD'
+
     for lineup in lineups:
         home = ensure(lineup.home_player, lineup.home_roster_entry, lineup.match.home_team)
         away = ensure(lineup.away_player, lineup.away_roster_entry, lineup.match.away_team)
         match_id = lineup.match_id
+        side = lineup.winner_side  # 'home', 'away', or None (draw)
+        match = lineup.match
 
         if home:
             home['goals'] += lineup.home_goals
             # Accumulate away goals (goals against home player) per match
             home['_match_goals_against'].setdefault(match_id, 0)
             home['_match_goals_against'][match_id] += lineup.away_goals
+            if side == 'home':
+                home['wins'] += 1
+                home['points'] += 3
+                result = 'win'
+            elif side is None:
+                home['draws'] += 1
+                home['points'] += 1
+                result = 'draw'
+            else:
+                home['losses'] += 1
+                result = 'loss'
+            home['match_log'].append({
+                'match_id': match_id,
+                'opponent_name': opponent_name(lineup.away_player, lineup.away_roster_entry),
+                'opponent_team_name': match.away_team.name,
+                'goals': lineup.home_goals,
+                'goals_against': lineup.away_goals,
+                'result': result,
+                'match_day': match.match_day,
+                'stage': match.stage,
+                'played_at': match.played_at.isoformat() if match.played_at else None,
+            })
 
         if away:
             away['goals'] += lineup.away_goals
             # Accumulate home goals (goals against away player) per match
             away['_match_goals_against'].setdefault(match_id, 0)
             away['_match_goals_against'][match_id] += lineup.home_goals
+            if side == 'away':
+                away['wins'] += 1
+                away['points'] += 3
+                result = 'win'
+            elif side is None:
+                away['draws'] += 1
+                away['points'] += 1
+                result = 'draw'
+            else:
+                away['losses'] += 1
+                result = 'loss'
+            away['match_log'].append({
+                'match_id': match_id,
+                'opponent_name': opponent_name(lineup.home_player, lineup.home_roster_entry),
+                'opponent_team_name': match.home_team.name,
+                'goals': lineup.away_goals,
+                'goals_against': lineup.home_goals,
+                'result': result,
+                'match_day': match.match_day,
+                'stage': match.stage,
+                'played_at': match.played_at.isoformat() if match.played_at else None,
+            })
 
     # Compute final match-level defence totals
     for stat in stats.values():
         match_goals = stat.pop('_match_goals_against', {})
         stat['matches'] = len(match_goals)
         stat['goals_against'] = sum(match_goals.values())
+        stat['matches_detail'] = sorted(
+            stat.pop('match_log', []), key=lambda row: (row['match_day'], row['match_id'])
+        )
 
     # Count total distinct completed match days (any stage) for the 80% minimum rule.
     # Must match the stage-agnostic scope used for goals/matches above, otherwise a
@@ -217,8 +276,21 @@ def _fixture_player_stats(competition, request=None):
             row['player_name'].lower(),
         ),
     )
+    # Best Player: ranked by league-style points (win=3, draw=1, loss=0), same
+    # scoring the standings table uses — ties break on goals, then defence.
+    best_player_stats = sorted(
+        [row for row in stats.values() if row['matches'] > 0],
+        key=lambda row: (
+            row['points'],
+            row['goals'],
+            -row['goals_against'],
+            row['player_name'].lower(),
+        ),
+        reverse=True,
+    )
+
     stats_meta = {
         'defence_min_matches': min_matches_required,
         'defence_total_match_days': completed_match_days,
     }
-    return goal_stats, defence_stats, stats_meta
+    return goal_stats, defence_stats, best_player_stats, stats_meta

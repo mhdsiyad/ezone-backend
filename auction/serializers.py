@@ -26,10 +26,14 @@ class UserSerializer(serializers.ModelSerializer):
 
 class TeamSerializer(serializers.ModelSerializer):
     captain_username = serializers.CharField(read_only=True)
+    club_name = serializers.CharField(source='club.name', read_only=True, default=None)
 
     class Meta:
         model = Team
-        fields = ['id', 'name', 'logo', 'primary_color', 'captain_username', 'created_at']
+        fields = [
+            'id', 'name', 'logo', 'primary_color', 'captain_username', 'club', 'club_name',
+            'is_public', 'created_at',
+        ]
 
 
 class TeamRegistrySerializer(serializers.ModelSerializer):
@@ -47,7 +51,7 @@ class TeamRegistrySerializer(serializers.ModelSerializer):
     class Meta:
         model = Team
         fields = [
-            'id', 'name', 'logo', 'primary_color', 'captain_username', 'created_at',
+            'id', 'name', 'logo', 'primary_color', 'captain_username', 'is_public', 'created_at',
             'fixtures', 'auctions', 'players_won',
         ]
 
@@ -67,6 +71,37 @@ class TeamRegistrySerializer(serializers.ModelSerializer):
 
     def get_players_won(self, obj):
         return SoldResult.objects.filter(team=obj).count()
+
+
+class TeamDetailSerializer(TeamRegistrySerializer):
+    """TeamRegistrySerializer plus trophy history — powers the manager's
+    single-team detail page."""
+    club_name = serializers.CharField(source='club.name', read_only=True, default=None)
+    trophies = serializers.SerializerMethodField()
+
+    class Meta(TeamRegistrySerializer.Meta):
+        fields = TeamRegistrySerializer.Meta.fields + ['club', 'club_name', 'trophies']
+
+    def get_trophies(self, obj):
+        history = []
+        for c in obj.won_fixture_competitions.filter(status='completed').select_related('season'):
+            history.append({
+                'competition_id': c.id,
+                'title': c.title,
+                'season_name': c.season.name if c.season_id else None,
+                'placement': 'winner',
+                'created_at': c.created_at.isoformat(),
+            })
+        for c in obj.runner_up_fixture_competitions.filter(status='completed').select_related('season'):
+            history.append({
+                'competition_id': c.id,
+                'title': c.title,
+                'season_name': c.season.name if c.season_id else None,
+                'placement': 'runner_up',
+                'created_at': c.created_at.isoformat(),
+            })
+        history.sort(key=lambda h: h['created_at'], reverse=True)
+        return history
 
 
 class TeamCreateSerializer(serializers.Serializer):
@@ -125,11 +160,16 @@ class AuctionTeamSerializer(serializers.ModelSerializer):
     logo = serializers.ImageField(source='team.logo', read_only=True)
     primary_color = serializers.CharField(source='team.primary_color', read_only=True)
     captain_username = serializers.CharField(source='team.captain_username', read_only=True)
+    club = serializers.IntegerField(source='team.club_id', read_only=True, default=None)
+    club_name = serializers.CharField(source='team.club.name', read_only=True, default=None)
     players_won = serializers.SerializerMethodField()
 
     class Meta:
         model = AuctionTeam
-        fields = ['id', 'name', 'logo', 'primary_color', 'captain_username', 'balance', 'max_players', 'players_won']
+        fields = [
+            'id', 'name', 'logo', 'primary_color', 'captain_username', 'club', 'club_name',
+            'balance', 'max_players', 'players_won',
+        ]
 
     def get_players_won(self, obj):
         results = SoldResult.objects.filter(
@@ -281,6 +321,7 @@ class FixtureCompetitionDetailSerializer(serializers.ModelSerializer):
     table = serializers.SerializerMethodField()
     goal_stats = serializers.SerializerMethodField()
     defence_stats = serializers.SerializerMethodField()
+    best_player_stats = serializers.SerializerMethodField()
     defence_stats_meta = serializers.SerializerMethodField()
 
     status = serializers.CharField()
@@ -296,7 +337,10 @@ class FixtureCompetitionDetailSerializer(serializers.ModelSerializer):
             'semifinal_qualifiers', 'teams_per_group_advance', 'teams', 'roster_entries', 'matches',
             'groups', 'group_tables',
             'status', 'completion_percentage', 'winner', 'winner_name', 'runner_up', 'runner_up_name',
-            'is_default', 'table', 'goal_stats', 'defence_stats', 'defence_stats_meta', 'created_at'
+            'is_default', 'table', 'goal_stats', 'defence_stats', 'best_player_stats',
+            'defence_stats_meta', 'created_at',
+            'winner_trophy', 'winner_trophy_hidden', 'runner_up_trophy',
+            'most_goals_trophy', 'best_defence_trophy', 'best_player_trophy',
         ]
 
     def get_completion_percentage(self, obj):
@@ -325,6 +369,9 @@ class FixtureCompetitionDetailSerializer(serializers.ModelSerializer):
     def get_defence_stats(self, obj):
         return self.context.get('defence_stats', [])
 
+    def get_best_player_stats(self, obj):
+        return self.context.get('best_player_stats', [])
+
     def get_defence_stats_meta(self, obj):
         return self.context.get('defence_stats_meta', {})
 
@@ -342,6 +389,11 @@ class FixtureCompetitionCreateSerializer(serializers.Serializer):
     semifinal_qualifiers = serializers.IntegerField(min_value=2, max_value=16, default=4)
     group_count = serializers.IntegerField(min_value=2, max_value=16, required=False, allow_null=True)
     teams_per_group_advance = serializers.IntegerField(min_value=1, max_value=8, default=2)
+    winner_trophy = serializers.IntegerField(required=False, allow_null=True)
+    runner_up_trophy = serializers.IntegerField(required=False, allow_null=True)
+    most_goals_trophy = serializers.IntegerField(required=False, allow_null=True)
+    best_defence_trophy = serializers.IntegerField(required=False, allow_null=True)
+    best_player_trophy = serializers.IntegerField(required=False, allow_null=True)
 
 
 class QuickTeamSerializer(serializers.Serializer):
@@ -365,6 +417,11 @@ class FixtureCompetitionQuickCreateSerializer(serializers.Serializer):
     semifinal_qualifiers = serializers.IntegerField(min_value=2, max_value=16, default=4)
     group_count = serializers.IntegerField(min_value=2, max_value=16, required=False, allow_null=True)
     teams_per_group_advance = serializers.IntegerField(min_value=1, max_value=8, default=2)
+    winner_trophy = serializers.IntegerField(required=False, allow_null=True)
+    runner_up_trophy = serializers.IntegerField(required=False, allow_null=True)
+    most_goals_trophy = serializers.IntegerField(required=False, allow_null=True)
+    best_defence_trophy = serializers.IntegerField(required=False, allow_null=True)
+    best_player_trophy = serializers.IntegerField(required=False, allow_null=True)
 
     def validate_teams(self, value):
         if len(value) < 2:
@@ -388,7 +445,10 @@ class CustomTournamentSerializer(serializers.ModelSerializer):
 class FixtureCompetitionStatusUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = FixtureCompetition
-        fields = ['status', 'format_type', 'winner', 'runner_up', 'is_default']
+        fields = [
+            'status', 'format_type', 'winner', 'runner_up', 'is_default',
+            'winner_trophy', 'runner_up_trophy', 'most_goals_trophy', 'best_defence_trophy', 'best_player_trophy',
+        ]
 
 class AuctionListSerializer(serializers.ModelSerializer):
     total_teams = serializers.SerializerMethodField()

@@ -35,6 +35,7 @@ class PublicPlayerDetailSerializer(serializers.ModelSerializer):
     recent_matches = serializers.SerializerMethodField()
     badges = serializers.SerializerMethodField()
     current_team = serializers.SerializerMethodField()
+    current_club = serializers.SerializerMethodField()
     matches_played = serializers.SerializerMethodField()
     wins = serializers.SerializerMethodField()
     win_rate = serializers.SerializerMethodField()
@@ -46,8 +47,8 @@ class PublicPlayerDetailSerializer(serializers.ModelSerializer):
         model = PlayerProfile
         fields = [
             'player_id', 'name', 'efootball_id', 'instagram_id', 'position', 'country', 'photo', 'rating',
-            'total_goals', 'match_history', 'recent_matches', 'badges', 'current_team', 'matches_played', 'wins',
-            'win_rate', 'rating_xp_into_level', 'rating_xp_for_next_level', 'career_xp',
+            'total_goals', 'match_history', 'recent_matches', 'badges', 'current_team', 'current_club',
+            'matches_played', 'wins', 'win_rate', 'rating_xp_into_level', 'rating_xp_for_next_level', 'career_xp',
         ]
 
     def _xp_breakdown(self, obj):
@@ -86,6 +87,10 @@ class PublicPlayerDetailSerializer(serializers.ModelSerializer):
         from .rating_engine import get_current_team
         return get_current_team(obj)
 
+    def get_current_club(self, obj):
+        from .rating_engine import get_current_club
+        return get_current_club(obj)
+
     def _match_stats(self, obj):
         if not hasattr(obj, '_match_stats_cache'):
             from .rating_engine import get_match_stats
@@ -117,8 +122,13 @@ class PublicPlayerDetailSerializer(serializers.ModelSerializer):
                 'competition_title': badge.competition.title,
                 'awarded_at': badge.awarded_at,
                 'xp': XP_PER_BADGE,
+                'trophy': {
+                    'id': badge.trophy.id,
+                    'title': badge.trophy.title,
+                    'photo': badge.trophy.photo.url if badge.trophy.photo else None,
+                } if badge.trophy_id else None,
             }
-            for badge in obj.badges.select_related('competition').all()
+            for badge in obj.badges.select_related('competition', 'trophy').all()
         ]
 
 

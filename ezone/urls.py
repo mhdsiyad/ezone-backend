@@ -10,6 +10,9 @@ urlpatterns = [
     path('api/v1/manager/', include('teams.manager_urls')),
     path('api/v1/public/players/', include('players.urls')),
     path('api/v1/manager/', include('players.manager_urls')),
+    path('api/v1/public/clubs/', include('clubs.urls')),
+    path('api/v1/manager/', include('clubs.manager_urls')),
+    path('api/v1/club/', include('clubs.club_urls')),
     path('api/v1/assistant/', include('assistant.urls')),
 ]
 
