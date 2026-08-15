@@ -170,10 +170,11 @@ def get_club_aggregate_stats(club):
 
 
 def get_club_players(club):
-    """Players currently playing under the club — i.e. whose most recent
-    fixture roster entry ties them to one of the club's teams. Mirrors
-    players.rating_engine.get_current_club's "latest entry wins" rule so a
-    player who has since moved to a non-club team correctly drops off here."""
+    """Players who have ever been rostered to one of the club's teams
+    (verified profiles only). Matches on ANY roster entry tied to a club
+    team, not just the player's latest entry overall — a club can be linked
+    to teams from already-completed seasons, and a player who has since
+    moved on to a newer, non-club team should still show up here."""
     from auction.models import FixtureRosterEntry
     from players.models import PlayerProfile
 
@@ -189,22 +190,21 @@ def get_club_players(club):
 
     players = []
     for profile in PlayerProfile.objects.filter(id__in=list(candidate_profile_ids), is_verified=True):
-        latest = (
-            FixtureRosterEntry.objects.filter(profile=profile)
+        latest_club_entry = (
+            FixtureRosterEntry.objects.filter(profile=profile, team_id__in=team_ids)
             .select_related('team')
             .order_by('-created_at')
             .first()
         )
-        if latest and latest.team_id in team_ids:
-            players.append({
-                'id': profile.id,
-                'player_id': profile.player_id,
-                'name': profile.name,
-                'position': profile.position,
-                'photo': profile.photo.url if profile.photo else None,
-                'rating': profile.rating,
-                'team_name': latest.team.name,
-            })
+        players.append({
+            'id': profile.id,
+            'player_id': profile.player_id,
+            'name': profile.name,
+            'position': profile.position,
+            'photo': profile.photo.url if profile.photo else None,
+            'rating': profile.rating,
+            'team_name': latest_club_entry.team.name,
+        })
 
     players.sort(key=lambda p: p['name'])
     return players
