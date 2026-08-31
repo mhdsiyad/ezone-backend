@@ -26,7 +26,12 @@ def _fixture_table(competition, request=None, teams=None, matches_qs=None):
     }
 
     if matches_qs is None:
-        matches_qs = FixtureMatch.objects.filter(competition=competition, status='completed')
+        # The standings table is the league phase only — once the knockout/playoff
+        # stage starts, its results live in the bracket, not here (mirrors how
+        # _fixture_group_tables scopes to each group's own league matches).
+        matches_qs = FixtureMatch.objects.filter(
+            competition=competition, status='completed', stage='league'
+        )
     # Explicit ordering so 'last 5' means the five most recent, regardless of how
     # the caller built the queryset.
     matches = (

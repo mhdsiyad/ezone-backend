@@ -1986,8 +1986,14 @@ class FixtureMatchUpdateView(APIView):
         match.soft_delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-KNOCKOUT_STAGES = {'round_of_32', 'round_of_16', 'quarter', 'semi', 'final'}
-STAGES_ORDER = ['league', 'round_of_32', 'round_of_16', 'quarter', 'semi', 'final']
+KNOCKOUT_STAGES = {
+    'round_of_32', 'round_of_16', 'quarter', 'semi',
+    'qualifier1', 'eliminator', 'qualifier2', 'final',
+}
+STAGES_ORDER = [
+    'league', 'round_of_32', 'round_of_16', 'quarter', 'semi',
+    'qualifier1', 'eliminator', 'qualifier2', 'final',
+]
 
 
 class FixtureStageDeleteView(APIView):

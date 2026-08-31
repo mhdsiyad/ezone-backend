@@ -293,6 +293,7 @@ class FixtureCompetition(SoftDeleteModel):
         ('top2_final',   'Top 2 Direct Final'),
         ('knockout',     'Knockout Bracket'),
         ('group_stage',  'Group Stage'),
+        ('super_cup',    'Super Cup'),
     ]
 
     STATUS_CHOICES = [
@@ -436,6 +437,9 @@ class FixtureMatch(SoftDeleteModel):
         ('round_of_16', 'Round of 16'),
         ('quarter', 'Quarter Final'),
         ('semi', 'Semi Final'),
+        ('qualifier1', 'Qualifier 1'),
+        ('eliminator', 'Eliminator'),
+        ('qualifier2', 'Qualifier 2'),
         ('final', 'Final'),
     ]
     STATUS_CHOICES = [
