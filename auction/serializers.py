@@ -399,6 +399,10 @@ class FixtureCompetitionCreateSerializer(serializers.Serializer):
 class QuickTeamSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100)
     captain = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    color = serializers.RegexField(
+        r'^#[0-9a-fA-F]{6}$', required=False, allow_blank=True,
+        error_messages={'invalid': 'Color must be a hex value like #1F3322.'},
+    )
 
 
 class FixtureCompetitionQuickCreateSerializer(serializers.Serializer):

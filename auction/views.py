@@ -1,6 +1,7 @@
 import asyncio
 import csv
 import io
+import json
 import logging
 import random
 import string
@@ -1724,7 +1725,22 @@ class FixtureQuickCreateView(APIView):
     permission_classes = [IsManagerPermission]
 
     def post(self, request):
-        serializer = FixtureCompetitionQuickCreateSerializer(data=request.data)
+        # Multipart (needed for logo uploads) sends `teams` as a JSON string and
+        # logos as `team_logo_<index>` files, indexed by position in `teams`.
+        payload = request.data
+        logos = {}
+        if hasattr(request.data, 'getlist'):
+            payload = request.data.dict()
+            try:
+                payload['teams'] = json.loads(payload.get('teams') or '[]')
+            except ValueError:
+                return Response({'error': 'teams must be valid JSON.'}, status=status.HTTP_400_BAD_REQUEST)
+            for i in range(len(payload['teams'])):
+                logo = request.FILES.get(f'team_logo_{i}')
+                if logo:
+                    logos[i] = logo
+
+        serializer = FixtureCompetitionQuickCreateSerializer(data=payload)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
@@ -1735,10 +1751,12 @@ class FixtureQuickCreateView(APIView):
         )
 
         teams = []
-        for team_data in data['teams']:
+        for index, team_data in enumerate(data['teams']):
             team = Team.objects.create(
                 name=team_data['name'].strip(),
                 captain_username=team_data.get('captain', '').strip(),
+                primary_color=team_data.get('color') or '#1F3322',
+                logo=logos.get(index),
                 created_by=request.user,
             )
             AuctionTeam.objects.create(auction=auction, team=team, balance=auction.base_balance)
