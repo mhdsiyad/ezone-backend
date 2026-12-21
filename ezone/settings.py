@@ -123,7 +123,9 @@ CORS_ALLOW_CREDENTIALS = True
 # CSRF Security for HTTPS Proxies
 CSRF_TRUSTED_ORIGINS = [
     'https://ezone.siyad.tech',
-    'https://ezone-football.vercel.app'
+    'https://ezone-football.vercel.app',
+    'https://auction.ezone-football.online',
+    'https://ezone-football.online',
 ]
 
 # DRF
