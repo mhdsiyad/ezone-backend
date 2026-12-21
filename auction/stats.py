@@ -161,6 +161,7 @@ def _fixture_player_stats(competition, request=None):
                 'team_color': team.primary_color,
                 'goals': 0,
                 'goals_against': 0,
+                'clean_sheets': 0,  # lineups won with the opponent scoring 0
                 'matches': 0,
                 'wins': 0,
                 'draws': 0,
@@ -193,6 +194,8 @@ def _fixture_player_stats(competition, request=None):
                 home['wins'] += 1
                 home['points'] += 3
                 result = 'win'
+                if lineup.away_goals == 0:
+                    home['clean_sheets'] += 1
             elif side is None:
                 home['draws'] += 1
                 home['points'] += 1
@@ -221,6 +224,8 @@ def _fixture_player_stats(competition, request=None):
                 away['wins'] += 1
                 away['points'] += 3
                 result = 'win'
+                if lineup.home_goals == 0:
+                    away['clean_sheets'] += 1
             elif side is None:
                 away['draws'] += 1
                 away['points'] += 1
@@ -270,12 +275,14 @@ def _fixture_player_stats(competition, request=None):
     # Defence: Include all players who played >= 1 match.
     # Sort order:
     # 1. Qualified first (0) vs unqualified (1) based on the 80% rule
-    # 2. Total goals conceded (ascending)
-    # 3. Matches played (descending)
+    # 2. Clean sheets (descending) — a win where the opponent scored 0; a 0-0 draw doesn't count
+    # 3. Total goals conceded (ascending)
+    # 4. Matches played (descending)
     defence_stats = sorted(
         [row for row in stats.values() if row['matches'] > 0],
         key=lambda row: (
             0 if row['matches'] >= min_matches_required else 1,
+            -row['clean_sheets'],
             row['goals_against'],
             -row['matches'],
             row['player_name'].lower(),
