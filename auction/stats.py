@@ -161,7 +161,7 @@ def _fixture_player_stats(competition, request=None):
                 'team_color': team.primary_color,
                 'goals': 0,
                 'goals_against': 0,
-                'clean_sheets': 0,  # lineups won with the opponent scoring 0
+                'clean_sheets': 0,  # matches where the opponent scored 0 (0-0 draw counts)
                 'matches': 0,
                 'wins': 0,
                 'draws': 0,
@@ -190,12 +190,13 @@ def _fixture_player_stats(competition, request=None):
             # Accumulate away goals (goals against home player) per match
             home['_match_goals_against'].setdefault(match_id, 0)
             home['_match_goals_against'][match_id] += lineup.away_goals
+            # A clean sheet: the opponent scored 0, so a 0-0 draw counts too
+            if lineup.away_goals == 0:
+                home['clean_sheets'] += 1
             if side == 'home':
                 home['wins'] += 1
                 home['points'] += 3
                 result = 'win'
-                if lineup.away_goals == 0:
-                    home['clean_sheets'] += 1
             elif side is None:
                 home['draws'] += 1
                 home['points'] += 1
@@ -220,12 +221,13 @@ def _fixture_player_stats(competition, request=None):
             # Accumulate home goals (goals against away player) per match
             away['_match_goals_against'].setdefault(match_id, 0)
             away['_match_goals_against'][match_id] += lineup.home_goals
+            # A clean sheet: the opponent scored 0, so a 0-0 draw counts too
+            if lineup.home_goals == 0:
+                away['clean_sheets'] += 1
             if side == 'away':
                 away['wins'] += 1
                 away['points'] += 3
                 result = 'win'
-                if lineup.home_goals == 0:
-                    away['clean_sheets'] += 1
             elif side is None:
                 away['draws'] += 1
                 away['points'] += 1
@@ -275,7 +277,7 @@ def _fixture_player_stats(competition, request=None):
     # Defence: Include all players who played >= 1 match.
     # Sort order:
     # 1. Qualified first (0) vs unqualified (1) based on the 80% rule
-    # 2. Clean sheets (descending) — a win where the opponent scored 0; a 0-0 draw doesn't count
+    # 2. Clean sheets (descending) — matches where the opponent scored 0 (0-0 draw counts)
     # 3. Total goals conceded (ascending)
     # 4. Matches played (descending)
     defence_stats = sorted(
